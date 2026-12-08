@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Токен для Finds Collector</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; background:#0f172a; color:#e6edf7; margin:0; padding:24px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  p { color:#9fb0c9; line-height:1.5; }
+  textarea { width:100%; height:120px; margin-top:12px; background:#111b2e; color:#dbe6f6; border:1px solid #26385a; border-radius:8px; padding:10px; font:12px/1.5 Consolas, monospace; }
+  button { margin-top:10px; background:#2f6fed; color:#fff; border:0; border-radius:8px; padding:10px 16px; font-size:14px; cursor:pointer; }
+  button:disabled { background:#31415f; cursor:default; }
+  .ok { color:#3ddc97; }
+  .err { color:#ff7b6b; }
+  code { background:#111b2e; padding:2px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<h1>Получение токена ВК</h1>
+<p id="status">Загружаю VK Bridge…</p>
+<textarea id="token" readonly placeholder="Здесь появится токен"></textarea>
+<button id="copy" disabled>Скопировать токен</button>
+<p><small>Токен живёт 1 час. Не публикуй его в чаты и скриншоты — вставь в config_user.py.</small></p>
+
+<script src="vk-bridge.min.js"></script>
+<script>
+  const APP_ID = 54952785;
+  const SCOPE = "photos,wall,manage";
+  const statusEl = document.getElementById("status");
+  const tokenEl = document.getElementById("token");
+  const copyBtn = document.getElementById("copy");
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = cls || "";
+  }
+
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(tokenEl.value);
+      copyBtn.textContent = "Скопировано ✓";
+    } catch (e) {
+      tokenEl.select();
+      document.execCommand("copy");
+      copyBtn.textContent = "Скопировано ✓";
+    }
+  });
+
+  (async () => {
+    try {
+      if (typeof vkBridge === "undefined") {
+        setStatus("VK Bridge не загрузился: открой страницу внутри ВКонтакте (vk.com/app" + APP_ID + ").", "err");
+        return;
+      }
+      await vkBridge.send("VKWebAppInit");
+      setStatus("Запрашиваю доступ (photos, wall, manage)…");
+
+      let user = null;
+      try {
+        user = await vkBridge.send("VKWebAppGetUserInfo");
+      } catch (e) { /* не критично */ }
+
+      const data = await vkBridge.send("VKWebAppGetAuthToken", { app_id: APP_ID, scope: SCOPE });
+      tokenEl.value = data.access_token || "";
+      copyBtn.disabled = !tokenEl.value;
+
+      const who = user ? (user.first_name + " " + user.last_name + " (id " + user.id + ")") : "пользователь";
+      setStatus("Готово: токен для " + who + ". Нажми «Скопировать токен».", "ok");
+    } catch (error) {
+      const info = (error && (error.error_data || error.message)) || error;
+      setStatus("Ошибка: " + JSON.stringify(info) + "\nОткрой эту страницу как приложение: vk.com/app" + APP_ID, "err");
+    }
+  })();
+</script>
+</body>
+</html>
